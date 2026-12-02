@@ -1,0 +1,18 @@
+# Lean / Lake build output (the Lean project lives in lean/; lakefile.toml sets buildDir = "_build")
+lean/.lake/
+lean/_build/
+lean/build/
+.lake/
+build.log
+axioms.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

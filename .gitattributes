@@ -1,0 +1,4 @@
+# Keep LF line endings in the repository and in checkouts (shell scripts must not get CRLF)
+* text=auto eol=lf
+*.png binary
+*.pdf binary

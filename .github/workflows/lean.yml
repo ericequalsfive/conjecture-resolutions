@@ -1,0 +1,93 @@
+name: Lean
+
+on:
+  push:
+    paths:
+      - 'lean/**'
+  pull_request:
+    paths:
+      - 'lean/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: lean
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch the Mathlib cache
+        run: lake exe cache get
+
+      - name: Free disk and add swap (safety margin)
+        working-directory: .
+        run: |
+          # free disk space (unused preinstalled toolchains), then add a moderate swap file
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+          sudo fallocate -l 8G /swapfile2 && sudo chmod 600 /swapfile2 && sudo mkswap /swapfile2 && sudo swapon /swapfile2
+          free -g
+
+      - name: Build heavy modules one at a time
+        run: |
+          set -o pipefail
+          : > build.log
+          for m in ConjRes.Reflection.Forward ConjRes.Reflection.Backward ConjRes.Reflection23.Forward ConjRes.Reflection23.Backward \
+                   ConjRes.BoylanSwati.CertCore ConjRes.BoylanSwati.Modular.KernelCore ConjRes.BoylanSwati.Core.Model \
+                   ConjRes.BoylanSwati.Core.HPoly ConjRes.BoylanSwati.Modular.QCoeffs; do
+            lake build "$m" 2>&1 | tee -a build.log
+          done
+
+      - name: Build (ConjRes and ProofAudit)
+        run: |
+          set -o pipefail
+          lake build 2>&1 | tee -a build.log
+
+      - name: No sorry in the build
+        run: |
+          if grep -n "declaration uses 'sorry'" build.log; then
+            echo "::error::a declaration uses sorry"
+            exit 1
+          fi
+
+      - name: Axiom audit
+        run: |
+          set -e
+          grep "depends on axioms" build.log | tee axioms.log
+          for thm in Reflection.factor_complexity Reflection.reflection_complexity Reflection.x_aperiodic Reflection.ratio_limit Reflection.not_BDPConjecture35 \
+                     Reflection23.pi_images Reflection23.z_digits Reflection23.z_recurrent Reflection23.z_aperiodic Reflection23.factor_complexity Reflection23.reflection_complexity Reflection23.ratio_limit Reflection23.not_BDPConjecture35 \
+                     ReflectionX.two_mul_r_add_Refl ReflectionX.C_le_two_mul_r ReflectionX.r_le_C ReflectionX.limit_mem_Icc ReflectionX.limit_mem_Icc_fintype ReflectionX.not_limit_mem_Icc_unrestricted \
+                     Spectrum.seq_ratio_limit Spectrum.spectrum_surj_recurrent Spectrum.spectrum_surj Spectrum.limit_set_eq Spectrum.limit_set_eq_recurrent Spectrum.limit_set_eq_finite \
+                     BoylanSwati.boylanSwati_conj17 BoylanSwati.boylanSwati_part1 BoylanSwati.modEq19_holds BoylanSwati.heckeTraceHyp_holds \
+                     BoylanSwati.tableII_Ddeg BoylanSwati.part3_sharp BoylanSwati.part1_genuine BoylanSwati.Nnil_eq_genuine BoylanSwati.reduce_iterate \
+                     ModularHecke.heckeT_qExpansion_coeff ModularBridge.qExpansion_discriminant; do
+            grep -q "ConjRes.$thm' depends on axioms" axioms.log || { echo "::error::no axiom report for $thm"; exit 1; }
+          done
+          bad=$(sed -n 's/.*depends on axioms: \[\(.*\)\].*/\1/p' axioms.log | tr ',' '\n' | sed 's/^ *//; s/ *$//' \
+                | grep -v -x -e propext -e Classical.choice -e Quot.sound || true)
+          if [ -n "$bad" ]; then
+            echo "::error::non-standard axioms: $bad"
+            exit 1
+          fi
+          if grep -q "sorryAx" axioms.log; then echo "::error::sorryAx in axioms"; exit 1; fi
+
+      - name: Forbidden constructs in the verified sources
+        run: |
+          # Comment-aware scan (doc comments that merely mention e.g. `sorry` are ignored)
+          python3 tools/scan_forbidden.py .
