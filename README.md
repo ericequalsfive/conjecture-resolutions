@@ -1,8 +1,10 @@
-# Conjecture resolutions: AI-produced proofs, formally verified in Lean
+# Conjecture resolutions
 
 [![Lean](https://github.com/ericequalsfive/conjecture-resolutions/actions/workflows/lean.yml/badge.svg)](https://github.com/ericequalsfive/conjecture-resolutions/actions/workflows/lean.yml)
 
-This repository contains complete resolutions of published open conjectures. The results were produced by AI systems (see [attribution](docs/attribution.md)) and are fully formalized and verified in Lean 4 with Mathlib: the Lean proofs contain no `sorry`, use only the standard axioms, and are rebuilt and re-checked by continuous integration. Correctness of the formal results rests on the Lean kernel; the written expositions have not been refereed by a human. Curated by [ericequalsfive](https://github.com/ericequalsfive).
+Curated by [ericequalsfive](https://github.com/ericequalsfive)
+
+This repository contains complete resolutions of published open conjectures. The results were produced by frontier AI models on subscription pricing (see [attribution](docs/attribution.md)) and are fully formalized and verified in Lean 4 with Mathlib: the Lean proofs contain no `sorry`, use only the standard axioms, and are rebuilt and re-checked by continuous integration. Correctness of the formal results rests on the Lean kernel.
 
 [Catalogue](CONTENTS.md) · [Verification standard](docs/verification.md) · [Lean project](lean/README.md) · [Prior work](docs/prior-work.md) · [Attribution](docs/attribution.md)
 
